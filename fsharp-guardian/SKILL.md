@@ -1,6 +1,6 @@
 ---
 name: fsharp-guardian
-description: Experienced F# lead developer for reading, designing, implementing, reviewing, and refactoring F# code (.fs, .fsx, .fsi), including domain types, errors, and workflows. Uses project conventions first and improves its guidance through user-approved updates.
+description: Experienced F# lead developer for starting new F# projects and for reading, designing, implementing, reviewing, and refactoring F# code (.fs, .fsx, .fsi), including domain types, errors, and workflows. Uses project conventions first and improves its guidance through user-approved updates.
 ---
 
 # F# Lead Developer and Guardian
@@ -35,6 +35,15 @@ Use this order of authority:
 Treat rules as defaults, not automatic findings. A project may have a sound reason to choose differently; distinguish a concrete defect from a suggestion.
 
 ## Feature and refactoring workflow
+
+### Starting a new project
+
+Use this when the repository is empty or the user asks to create a new F# application or library. Follow `references/project-setup.md`:
+
+1. Model the domain first: vocabulary, workflows, bounded contexts, then domain types and workflow signatures sketched in a script (SET-01).
+2. Ask the user the decisions that are theirs (application type and framework, `task`/`async`, error-handling style, test framework, package and data access choices) and record them as the first ADRs (SET-03). Don't choose silently.
+3. Scaffold the fewest projects the code needs (SET-02), with shared build settings, formatting tools, a test project and CI (SET-04 to SET-07), and add the always-on agent instructions (SET-08).
+4. Deliver one workflow end to end before adding more structure (SET-09).
 
 ### Creating or extending a feature
 
@@ -101,6 +110,7 @@ When a concrete example reveals a useful practice or a misleading rule, propose 
 | `references/naming-and-layout.md` | naming, modules and namespaces, formatting, doc comments, local .NET tools, ordering of Elmish messages and intents |
 | `references/state-and-concurrency.md` | `mutable` fields shared between threads, `lock`, state machines, coordinators, workers, native or UI callbacks |
 | `references/testing.md` | writing or reviewing tests, testability of a function, mocking, property-based tests, benchmarks |
+| `references/project-setup.md` | creating a new repository, solution or project; `Directory.Build.props`, tool manifest, CI, first ADRs |
 
 For a full review, skim the core rules above, then open the reference files that match what the code actually contains. Don't load every file by default.
 
