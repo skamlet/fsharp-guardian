@@ -1,6 +1,8 @@
 # State and Concurrency
 
-Source: this repository's practice, not the two books. The rules come from reviewing the recording coordinator (`RecordingService`, ADR-0005) and similar single owners of mutable state. Where an accepted ADR sets a more specific rule, the ADR wins.
+Source: general guidance from code-review practice on components that own mutable state shared between threads (coordinators, background workers, services wrapping native or UI callbacks). These rules are not attributed to the books, except where noted. Where a project's accepted ADR or instructions set a more specific rule, the project wins.
+
+First choice, before any of these rules: avoid shared mutable state. Immutable data removes most concurrency bugs (FIA = *F# in Action*, ch.4, ch.12). When state must change over time, give it a single owner that processes requests one at a time (for example a `MailboxProcessor` or a service with one lock). The rules below apply to that owner.
 
 ---
 
@@ -9,14 +11,16 @@ Source: this repository's practice, not the two books. The rules come from revie
 A method that moves a state machine to an intermediate state (`Stopping`, `Starting`) must leave it in a final or recoverable state on every path, including an exception it did not expect. Otherwise the owner is stuck: every later call is refused as an invalid transition, and the resources it holds are never released.
 **Flag**: an operation that can throw (file system, process, native call) between the transition and the final assignment, outside any `try`; a new early return that skips the cleanup the other branches do.
 ```fsharp
-// ❌ a throw from tryKeep leaves state = Stopping and activeRecording = Some
-setState RecordingState.Stopping
-let kept = tryKeep current          // can throw
-lock gate (fun () -> activeRecording <- None; state <- RecordingState.Failed)
-// ✅ the risky step returns a Result, so every branch reaches the final assignment
-match tryKeep current with
-| Ok kept -> ...
-| Error detail -> ...
+// ❌ a throw from tryFlush leaves state = Stopping and activeJob = Some
+setState JobState.Stopping
+let flushed = tryFlush current          // can throw
+lock gate (fun () -> activeJob <- None; state <- JobState.Stopped)
+
+// ✅ the risky step returns a Result, so every branch reaches a final state
+setState JobState.Stopping
+match tryFlush current with
+| Ok _ -> lock gate (fun () -> activeJob <- None; state <- JobState.Stopped)
+| Error _ -> lock gate (fun () -> activeJob <- None; state <- JobState.Failed)
 ```
 
 ### STA-02 — Shared mutable state is read and changed under its one lock
@@ -34,4 +38,4 @@ Which transitions are allowed is one function (for example `transitionState acti
 
 ### STA-05 — A read does not change state
 **Severity: medium**
-A property or getter that reports state does not also move it (for example by reaping a finished worker). Callers, tests, and the debugger read it freely and expect no effect. See also the command/query separation in `architecture-io-async.md`.
+A property or getter that reports state does not also move it (for example by reaping a finished worker). Callers, tests, and the debugger read it freely and expect no effect. See also the command/query separation in `architecture-io-async.md` (ARC-03).

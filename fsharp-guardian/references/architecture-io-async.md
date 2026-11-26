@@ -1,6 +1,6 @@
 # Architecture, I/O, Serialization and Async
 
-Sources: DMMF = *Domain Modeling Made Functional* (ch.2–3, ch.9–12); SF = *Stylish F#* (ch.10).
+Sources: DMMF = *Domain Modeling Made Functional* (ch.2–3, ch.9–12); SF = *Stylish F#* (ch.10); FIA = *F# in Action* (Isaac Abraham, 2024; ch.6, ch.10–15).
 Rules are paraphrased; examples are original.
 
 ---
@@ -32,7 +32,7 @@ let payInvoice invoiceId amount = async {
     | FullyPaid -> do! Db.markPaid invoiceId
     | PartiallyPaid remaining -> do! Db.updateRemaining invoiceId remaining }
 ```
-Source: DMMF ch.3, ch.12
+Source: DMMF ch.3, ch.12; FIA ch.13–14 (also called ports and adapters, hexagonal or onion architecture)
 
 ### ARC-02 — The domain is persistence-ignorant
 **Severity: medium**
@@ -51,8 +51,45 @@ Source: DMMF ch.2–3, ch.12
 
 ### ARC-05 — Code organization: types first, then implementation
 **Severity: low**
-In an F# project, file order matters: domain types (and simple types) first, then workflow implementations, then infrastructure (DTOs, database, API), then the composition root. The domain never depends on infrastructure.
-Source: DMMF ch.3, ch.9
+In an F# project, file order matters: domain types (and simple types) first, then workflow implementations, then infrastructure (DTOs, database, API), then the composition root. The domain never depends on infrastructure. Don't import the "one type per file" habit from other languages: several small records and unions in one file is normal in F#; let dependency order, not type count, drive the file layout.
+Source: DMMF ch.3, ch.9; FIA ch.6, ch.15
+
+### ARC-06 — Keep transport concerns out of application logic
+**Severity: high**
+An HTTP handler (Giraffe, Falco, ASP.NET Core minimal API…) reads the request, calls an application function, and maps its result to a response. The application function knows nothing about `HttpContext`, query strings or status codes: it takes plain values and returns a domain value or a `Result`. The same applies to other transports (message handlers, CLI commands).
+```fsharp
+// Application logic: no HTTP concepts
+let tryGetDeviceStatus (rawId: string option) : Result<DeviceStatus, DeviceError> = ...
+
+// Adapter: HTTP in, HTTP out
+let deviceStatusHandler : HttpHandler =
+    fun next ctx ->
+        match tryGetDeviceStatus (ctx.TryGetQueryStringValue "id") with
+        | Ok status -> json status next ctx
+        | Error e -> RequestErrors.BAD_REQUEST (DeviceError.describe e) next ctx
+```
+Source: FIA ch.13
+
+### ARC-07 — Validate input with types and functions, not validation attributes
+**Severity: medium**
+Attribute-based validation (Data Annotations and similar) is appealing for simple cases but breaks down with real rules. Bind the request to a record that mirrors it 1:1, then validate it into domain types with ordinary functions and smart constructors (DTO-02), returning a `Result`.
+Source: FIA ch.13; DMMF ch.11
+
+### ARC-08 — MVU (Elmish): business logic in a pure `update`, effects as commands
+**Severity: medium**
+In a Model-View-Update application, `update` is the one place where state changes are decided, and it stays pure: it returns the new model plus a `Cmd` describing any effect, instead of performing I/O itself. `view` only renders the model and dispatches messages; it doesn't decide business outcomes. Data flows one way: message → `update` → model → `view`.
+```fsharp
+// ❌ effect performed inside update
+| SaveClicked ->
+    Api.save model.Draft |> Async.RunSynchronously |> ignore
+    model, Cmd.none
+
+// ✅ effect described as a command, result comes back as a message
+| SaveClicked ->
+    { model with IsSaving = true }, Cmd.OfAsync.either Api.save model.Draft SaveFinished SaveFailed
+    // ASY-06: merge SaveFailed into SaveFinished when both are handled the same way
+```
+Source: FIA ch.13; see also NAM-14 and ASY-06
 
 ---
 
@@ -62,11 +99,11 @@ Source: DMMF ch.3, ch.9
 **Severity: high**
 Create simple DTOs (primitives, records, arrays) and `toDomain` / `fromDomain` conversion functions in a dedicated module.
 **Why**: the domain can evolve freely while the external contract stays stable and explicit.
-Source: DMMF ch.11
+Source: DMMF ch.11; FIA ch.10
 
 ### DTO-02 — Deserializing to the DTO always succeeds; validation happens on the way to the domain
 **Severity: medium**
-The `Dto -> Domain` conversion returns a `Result` and applies the smart constructors. JSON → DTO deserialization should only fail on corrupt data.
+The `Dto -> Domain` conversion returns a `Result` and applies the smart constructors. JSON → DTO deserialization should only fail on corrupt data. Use System.Text.Json into a DTO record that mirrors the JSON 1:1. Helper libraries such as FSharp.SystemTextJson are fine for the basics (null → `None`), but don't put validation or domain logic in custom converters or rely on the serializer to produce rich domain types directly.
 ```fsharp
 // result { } comes from FsToolkit.ErrorHandling (see UPD-03)
 module CustomerDto =
@@ -76,7 +113,7 @@ module CustomerDto =
         return { Id = id; Email = email }
     }
 ```
-Source: DMMF ch.11
+Source: DMMF ch.11; FIA ch.10
 
 ### DTO-03 — Domain type → DTO mappings
 **Severity: medium**
@@ -93,6 +130,16 @@ Source: DMMF ch.11
 **Severity: low**
 DTOs are a public contract: change them carefully, keeping compatibility or versioning.
 Source: DMMF ch.11
+
+### DTO-05 — Data access: simple types first, then map
+**Severity: medium**
+Whatever the database library (ADO.NET, Dapper, an ORM), read rows into simple record types and only then map them into the rich domain, exactly as with JSON. Use `[<CLIMutable>]` on those row records when a .NET library needs a parameterless constructor and setters; never put it on domain types.
+Source: FIA ch.10
+
+### DTO-06 — Type providers for exploration and prototyping
+**Severity: low**
+Type providers (FSharp.Data's CSV/JSON/HTML providers, SQL providers) are excellent for scripts, exploration and quick prototypes. In long-lived production code, weigh their build-time dependency on a schema sample or live source against explicit DTOs.
+Source: FIA ch.10
 
 ---
 
@@ -128,26 +175,36 @@ Source: DMMF ch.10
 **Severity: low (readability and maintenance)**
 When an asynchronous operation already completes with a `Result`, avoid adding a separate `Failed` message solely for exceptions if both failure paths have the same downstream handling. Normalize the exception at the effect boundary according to the project's error policy and dispatch the existing completion message. Preserve returned typed errors unchanged and carry the same resource or request identifiers on both paths. Keep diagnostics where the application normally records them; do not put raw exception details into UI state.
 
-For example, the chapter deletion command can send both API results and transport failures to the same Elmish update branch. Here `send` returns the chapter ID with the API result, and `unknownError` is the project's safe fallback:
+For example, a delete command can send both API results and transport failures to the same Elmish update branch. Here `deleteItem` returns the item ID with the API result, and `unknownError` is the project's safe fallback error:
 
 ```fsharp
-let finished = Finished >> DeleteChapter
+let finished = DeleteFinished
 
-Cmd.OfAsync.either send chapterId finished (fun _ ->
-    finished (chapterId, Error unknownError))
+Cmd.OfAsync.either deleteItem itemId finished (fun _ ->
+    finished (itemId, Error unknownError))
 ```
 
 Keep the distinction explicit when it affects the state transition, displayed message, retry policy, cancellation, or diagnostics not already handled at the boundary. A distinct typed error case or message may then be appropriate. Do not catch exceptions that the application's policy requires to propagate merely to reuse a completion message.
 
-Source: General F# guidance motivated by a user-approved Elmish refactoring; not a rule attributed to either book.
+Source: General F# guidance from code-review practice (Elmish); not a rule attributed to the books.
+
+### ASY-07 — Default to `task { }`, know when `async { }` fits
+**Severity: low**
+`Task` is the standard asynchronous type in .NET, so `task { }` is a good general-purpose default, especially at boundaries with .NET libraries (ASP.NET Core, EF Core, HTTP clients). `async { }` remains useful for its cold, composable workflows, implicit cancellation and Fable/Elmish (`Cmd.OfAsync`). Pick one per layer or project and convert explicitly at the seams (ASY-03).
+Source: FIA ch.12
+
+### ASY-08 — Expect async to spread; keep the pure core synchronous
+**Severity: low**
+An asynchronous call at the bottom of a call chain makes every caller asynchronous ("viral" effect); `Option` and `Result` behave the same way. This is normal. Limit its reach by loading data asynchronously at the edges and keeping decision logic in synchronous pure functions (ARC-01, FUN-17), rather than by blocking (ASY-02).
+Source: FIA ch.12, ch.15
 
 ---
 
 ## Updates since the books (2018)
 
-These points do **not** come from the two books; they reflect how the language has evolved.
+These points do **not** come from SF or DMMF (2018); they reflect how the language has evolved.
 
-- **UPD-01 — `task { }`** (F# 6+): in code that talks mostly to .NET APIs (ASP.NET Core, EF Core), `task { }` is often preferable to `async { }` (performance, interop). `async { }` remains relevant for its cold composition and implicit cancellation. Choose consistently per project.
+- **UPD-01 — `task { }`** (F# 6+): now covered by ASY-07, sourced from FIA.
 - **UPD-02 — Nullable reference types** (F# 9+): with `<Nullable>enable</Nullable>`, `string | null` makes nulls from .NET explicit. Don't let them into the domain (OPT-02 still applies).
-- **UPD-03 — FsToolkit.ErrorHandling**: the go-to library for `result { }`, `validation { }`, `asyncResult { }`, `taskResult { }`, rather than hand-writing these computation expressions.
+- **UPD-03 — FsToolkit.ErrorHandling** (also used throughout FIA ch.9–10): the go-to library for `result { }`, `validation { }`, `asyncResult { }`, `taskResult { }`, rather than hand-writing these computation expressions.
 - **UPD-04 — Typed string interpolation** (`$"Total: %.2f{total}"`, F# 5+) rather than `sprintf` in new code.

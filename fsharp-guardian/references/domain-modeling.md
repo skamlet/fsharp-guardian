@@ -1,6 +1,6 @@
 # Domain Modeling with Types
 
-Sources: DMMF = *Domain Modeling Made Functional* (Scott Wlaschin, 2018); SF = *Stylish F#* (Kit Eason, 2018).
+Sources: DMMF = *Domain Modeling Made Functional* (Scott Wlaschin, 2018); SF = *Stylish F#* (Kit Eason, 2018); FIA = *F# in Action* (Isaac Abraham, 2024).
 Rules are paraphrased; examples are original.
 
 ---
@@ -29,7 +29,7 @@ let findCustomer (id: int) (email: string) = ...
 type CustomerId = CustomerId of int
 type EmailAddress = private EmailAddress of string
 ```
-Source: DMMF ch.4–5; SF ch.2
+Source: DMMF ch.4–5; SF ch.2; FIA ch.8
 
 ### DOM-03 — Private constructor + smart constructor for constrained types
 **Severity: high**
@@ -46,8 +46,8 @@ module UnitQuantity =
 
     let value (UnitQuantity qty) = qty
 ```
-**Nuance (SF)**: if the private constructor causes more trouble than it solves (serialization, tests, needing to pattern match on it), making it public again is acceptable. Report this as a suggestion, not an error.
-Source: DMMF ch.6; SF ch.2
+**Nuance (SF)**: if the private constructor causes more trouble than it solves (serialization, tests, needing to pattern match on it), making it public again is acceptable. Report this as a suggestion, not an error. Outside such invariants, don't hide data out of habit: immutable data rarely needs encapsulation (FIA ch.4, ch.14).
+Source: DMMF ch.6; SF ch.2; FIA ch.14 (validation tested once, in `create`; functions taking the validated type need no tests for invalid input)
 
 ### DOM-04 — Make illegal states unrepresentable
 **Severity: high**
@@ -65,7 +65,7 @@ type ContactInfo =
 
 type Contact = { Name: PersonalName; ContactInfo: ContactInfo }
 ```
-Source: DMMF ch.6
+Source: DMMF ch.6; FIA ch.8
 
 ### DOM-05 — A distinct type for a "verified" value
 **Severity: medium**

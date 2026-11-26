@@ -1,6 +1,6 @@
 # Pipelines
 
-Sources: SF = *Stylish F#* (ch.3, ch.4, ch.5, ch.7, ch.9); DMMF = *Domain Modeling Made Functional* (ch.7–9).
+Sources: SF = *Stylish F#* (ch.3, ch.4, ch.5, ch.7, ch.9); DMMF = *Domain Modeling Made Functional* (ch.7–9); FIA = *F# in Action* (Isaac Abraham, 2024; ch.6–7).
 Rules are paraphrased; examples are original.
 
 Pipelines of small functions are the default shape of F# code: most data processing should read top to bottom as a series of transformations (SF ch.4). The rules below keep them readable. Related rules elsewhere: FUN-05 (parameter order), FUN-10 (workflow steps), FUN-11 (`>>` in moderation), FUN-13 (intermediate bindings), COL-01 (loops → pipelines), OPT-03 (option pipelines), ERR-04 (result pipelines), NAM-06 (one `|>` per line).
@@ -83,7 +83,7 @@ let summary =
     |> List.groupBy (fun o -> o.CustomerId)
     |> List.map summarizeCustomer
 ```
-Source: SF ch.4
+Source: SF ch.4; FIA ch.7 (in a script, run a prefix of the pipeline to see each intermediate step)
 
 ### PIPE-06 — No tuples of more than 2–3 values flowing between steps
 **Severity: medium**
@@ -155,4 +155,4 @@ Source: DMMF ch.9–10
 ### PIPE-11 — Don't force everything into a pipeline
 **Severity: low**
 A single call is often clearer without `|>` (`List.length orders` reads fine). A pipeline should help the reader follow the data; when it forces awkward lambdas or argument juggling (`|> fun x -> f x y`), write the call directly or use a `let`.
-Source: SF ch.9, ch.13
+Source: SF ch.9, ch.13; FIA ch.6 (use `|>` when there is a logical flow of operations, not dogmatically for every call)

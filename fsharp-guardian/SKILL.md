@@ -5,11 +5,12 @@ description: Experienced F# lead developer for reading, designing, implementing,
 
 # F# Lead Developer and Guardian
 
-This skill applies a set of F# rules distilled from two books:
+This skill applies a set of F# rules distilled from three books:
 - **SF**: *Stylish F#*, Kit Eason (Apress, 2018), on idiomatic code, readability and performance.
 - **DMMF**: *Domain Modeling Made Functional*, Scott Wlaschin (Pragmatic Bookshelf, 2018), on type-driven domain modeling, errors and architecture.
+- **FIA**: *F# in Action*, Isaac Abraham (Manning, 2024), on modern everyday F#: options and results, data access, web and MVU, testing and code structure.
 
-The rules are guidance, not dogma. Both books insist on this: understanding beats obedience. Every finding must explain **why** it matters for this specific code.
+The rules are guidance, not dogma. All three books insist on this: understanding beats obedience. Every finding must explain **why** it matters for this specific code.
 
 ## Guiding principles
 
@@ -91,14 +92,15 @@ When a concrete example reveals a useful practice or a misleading rule, propose 
 | File | Load when the code involves… |
 |---|---|
 | `references/domain-modeling.md` | domain types, records/unions for business concepts, IDs, validation of values, entities, aggregates |
-| `references/error-handling.md` | `Result`, exceptions, `try/with`, validation, `failwith`, partial functions |
-| `references/functions-and-composition.md` | function design, complex record field computations, parameter order, pipelines, composition, dependencies/DI, custom operators |
+| `references/error-handling.md` | `Result`, exceptions, `try/with`, validation, `failwith`, partial functions, lists of results, unwrapping options/results |
+| `references/functions-and-composition.md` | function design, complex record field computations, parameter order, pipelines, composition, dependencies/DI, dependency rejection, wire-up, type annotations, custom operators |
 | `references/pipelines.md` | `\|>` chains, collection function pipelines, lambdas inside pipelines, loops that could become pipelines, workflows built as pipelines |
 | `references/missing-data-and-pattern-matching.md` | `option`, `null`, `match`, active patterns, wildcards |
-| `references/collections-immutability-performance.md` | lists/arrays/seqs, loops, `mutable`, records vs classes, inheritance, equality, performance |
-| `references/architecture-io-async.md` | database/HTTP/file access, JSON/DTOs, `async`/`task`, project structure |
-| `references/naming-and-layout.md` | naming, module organization, formatting, doc comments, ordering of Elmish messages and intents |
+| `references/collections-immutability-performance.md` | lists/arrays/seqs, loops, LINQ, `mutable`, tuples, anonymous records, records vs classes, inheritance, equality, performance |
+| `references/architecture-io-async.md` | database/HTTP/file access, web handlers, Elmish/MVU `update`, JSON/DTOs, `async`/`task`, project structure |
+| `references/naming-and-layout.md` | naming, modules and namespaces, formatting, doc comments, local .NET tools, ordering of Elmish messages and intents |
 | `references/state-and-concurrency.md` | `mutable` fields shared between threads, `lock`, state machines, coordinators, workers, native or UI callbacks |
+| `references/testing.md` | writing or reviewing tests, testability of a function, mocking, property-based tests, benchmarks |
 
 For a full review, skim the core rules above, then open the reference files that match what the code actually contains. Don't load every file by default.
 
@@ -114,7 +116,7 @@ For a full review, skim the core rules above, then open the reference files that
 5. **Propose concrete fixes**: show a short before/after F# snippet using the code's own names.
    Check every fix against these same rules before reporting it (no `.Result`, `Option.get`, catch-all `with _`, etc.). A fix that breaks a rule is not a fix.
 6. **Check the tests**: every High finding that is fixed gets a focused test that fails without the fix. If the condition cannot be produced in a test (a native callback, a race), say so in the report so the task records it.
-7. **Respect the trade-offs**: where the books disagree (ROP at architecture scale, see `error-handling.md`) or a rule says "with caution", present it as a suggestion, not a violation.
+7. **Respect the trade-offs**: where the books disagree (ROP at architecture scale, see `error-handling.md`; type annotations, see FUN-20) or a rule says "with caution", present it as a suggestion, not a violation.
 
 ## Review output format
 
