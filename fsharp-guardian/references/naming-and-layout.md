@@ -1,6 +1,6 @@
 # Naming, Layout and Code Organization
 
-Main source: SF = *Stylish F#* (ch.1, ch.4, ch.13). For fine detail (spacing, indentation), the official F# style guide (learn.microsoft.com/dotnet/fsharp/style-guide) is the reference and **Fantomas** applies it automatically: don't hand-report what Fantomas fixes.
+Main source: SF = *Stylish F#* (ch.1, ch.4, ch.13); also FIA = *F# in Action* (Isaac Abraham, 2024; ch.6, ch.11). For fine detail (spacing, indentation), the official F# style guide (learn.microsoft.com/dotnet/fsharp/style-guide) is the reference and **Fantomas** applies it automatically: don't hand-report what Fantomas fixes.
 Rules are paraphrased; examples are original.
 
 ---
@@ -74,8 +74,19 @@ Source: SF ch.13
 **Severity: low (readability suggestion)**
 Group related `Msg` and `Intent` cases by feature or entity, followed by shared cases. Use the same relative order in the declarations and their handlers (`update` and other relevant `match` expressions). Keep the stages of one operation together, such as `Start` and `Finished`. This lets readers follow a flow without jumping between unrelated cases.
 
-As a layout preference, do not insert blank lines solely to separate these categories. Put an `Intent.None` case last in its declaration and its explicit handlers, where match precedence permits. For example, in a catalog editor, keep chapter cases together, then distributor cases, then shared cases, with `Intent.None` last.
+As a layout preference, do not insert blank lines solely to separate these categories. Put the "nothing to do" cases last, where match precedence permits: `Intent.None` last in its declaration and its explicit handlers, and in a `match` the branch that only returns `Cmd.none` (e.g. `| _ -> model, Cmd.none` or a no-op message) after the branches that do something. For example, in an order editor, keep order cases together, then customer cases, then shared cases, with `Intent.None` last.
 
 Preserve guard and pattern precedence, and keep genuinely shared handlers together rather than duplicating them for symmetry. Do not reorder cases when their order is part of a public or persisted contract. Follow project conventions where they differ.
 
-Source: General Elmish readability guidance and user-approved layout preferences; not a rule attributed to either book.
+Source: General Elmish readability guidance and layout preferences; not a rule attributed to the books.
+
+### NAM-15 — Modules by default, namespaces when needed
+**Severity: low**
+Start by organizing code in modules: they hold functions and values and can be opened by callers. Add namespaces when the codebase grows enough to need a higher-level grouping, or for types consumed from C#. Use `[<AutoOpen>]` and `open type` sparingly: they make it harder to see where a name comes from.
+Source: FIA ch.6
+
+### NAM-16 — Pin development tools as local .NET tools
+**Severity: low**
+Install tools such as Fantomas or Fable as **local** tools (`dotnet new tool-manifest`, then `dotnet tool install`), not global ones. The versions are recorded in `.config/dotnet-tools.json`, so everyone on the team and the CI run the same formatter; `dotnet tool restore` sets them up.
+Source: FIA ch.11
+

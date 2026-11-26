@@ -1,6 +1,6 @@
 # Collections, Immutability, Records/Classes and Performance
 
-Main source: SF = *Stylish F#* (ch.1, ch.4, ch.5, ch.7, ch.8, ch.10, ch.12).
+Main source: SF = *Stylish F#* (ch.1, ch.4, ch.5, ch.7, ch.8, ch.10, ch.12). Also FIA = *F# in Action* (Isaac Abraham, 2024; ch.4–5, ch.7, ch.10).
 Rules are paraphrased; examples are original.
 
 ---
@@ -9,7 +9,7 @@ Rules are paraphrased; examples are original.
 
 ### COL-01 — Collection functions rather than loops with counters/flags
 **Severity: medium**
-A loop that uses `mutable` values as a counter, accumulator or "found" flag almost always has an equivalent using `map`, `filter`, `fold`, `sumBy`, `exists`, `tryFind`, `groupBy`, `countBy`, `partition`, `pairwise`, `windowed`…
+A loop that uses `mutable` values as a counter, accumulator or "found" flag almost always has an equivalent using `map`, `filter`, `fold`, `sumBy`, `exists`, `tryFind`, `groupBy`, `countBy`, `partition`, `pairwise`, `windowed`… For a custom aggregation, `fold` (or `scan` for running values) is the functional equivalent of a `for`/`while` loop with an accumulator.
 ```fsharp
 // ❌
 let mutable total = 0m
@@ -21,7 +21,7 @@ let total =
     |> List.filter (fun l -> l.IsBillable)
     |> List.sumBy (fun l -> l.Amount)
 ```
-Source: SF ch.4–5
+Source: SF ch.4–5; FIA ch.7
 
 ### COL-02 — Pick functions by reading their signature
 **Severity: low**
@@ -43,8 +43,26 @@ Source: SF ch.12
 - `list`: recursive construction, small sizes, `head :: tail` pattern matching.
 - `array`: indexed access, large volumes, performance (`Array.map`/`Array.filter` are often faster).
 - `seq`: lazy evaluation, large streams, avoiding materialized intermediate collections. Watch out for enumerating an expensive `seq` several times.
+- When there is no specific need, start with `list`: it's the most expressive in F# and the most predictable. Switch to `array` or `seq` for a reason (performance, C# interop, laziness).
 - Repeated concatenation with `@` in a loop is slow; avoid it.
-Source: SF ch.12
+Source: SF ch.12; FIA ch.7
+
+### COL-06 — Use F# collection modules, not LINQ
+**Severity: low**
+LINQ works on F# collections, but the `List`/`Array`/`Seq` modules fit F# better: curried functions, pipelines, tuples, options. Use LINQ only when an API requires it (e.g. building an `IQueryable` for a database provider).
+```fsharp
+// ❌
+open System.Linq
+let names = customers.Where(fun c -> c.IsActive).Select(fun c -> c.Name).ToList()
+// ✅
+let names = customers |> List.filter (fun c -> c.IsActive) |> List.map (fun c -> c.Name)
+```
+Source: FIA ch.7
+
+### COL-07 — List comprehensions without `yield`
+**Severity: low**
+In modern F#, values in a comprehension are yielded implicitly: write `[ for x in xs do if keep x then f x ]`. Keep `yield!` only to splice in a whole sub-collection.
+Source: FIA ch.7
 
 ---
 
@@ -53,7 +71,7 @@ Source: SF ch.12
 ### IMM-01 — Immutable first; `mutable` only when justified
 **Severity: medium**
 `mutable` is acceptable for a measured performance reason, or when the algorithm can't be expressed clearly otherwise, and preferably kept local to a function (not visible outside).
-Source: SF ch.5
+Source: SF ch.5; FIA ch.4–5 (default to immutable records; make a field `mutable` only after measuring a real bottleneck)
 
 ### IMM-02 — "Update" a record with `with`
 **Severity: medium**
@@ -82,7 +100,7 @@ Source: SF ch.7–8
 ### REC-03 — Methods on records: sparingly
 **Severity: low**
 Prefer a module named after the type containing the related functions. If a record ends up so decorated that it might as well be a class, make it a class.
-Source: SF ch.7, ch.13
+Source: SF ch.7, ch.13; FIA ch.10 (start by separating data from functions; add members only for a reason such as dot notation or overloading)
 
 ### REC-04 — No deep inheritance hierarchies
 **Severity: high**
@@ -98,6 +116,24 @@ Source: SF ch.7–8
 **Severity: high**
 Never `float` for monetary amounts.
 Source: SF ch.4
+
+### REC-07 — Tuples: short-lived, and named when deconstructed
+**Severity: medium**
+Tuple elements have no names, so `string * string` could be a first and last name or a town and a country. Avoid long-lived tuples of primitive or identical types; when you deconstruct one, give the parts meaningful names (`let sortCode, accountNumber = bankDetails`, not `let a, b = data`). Use ordinary (reference) tuples by default; switch to struct tuples only when a measurement justifies it.
+Source: FIA ch.5; see also REC-01, PIPE-06
+
+### REC-08 — Anonymous records for one-off shapes, named records once they repeat
+**Severity: low**
+Anonymous records (`{| Name = n; Count = c |}`) are handy for exploration, intermediate pipeline values and output-only shapes such as a JSON payload built from domain values. When the same anonymous shape appears in several places, or becomes part of a function signature others depend on, promote it to a named record.
+```fsharp
+// ✅ output-only JSON shape, no dedicated type needed
+let payload =
+    inventory
+    |> List.countBy (fun g -> Brand.value g.Brand)
+    |> List.map (fun (brand, count) -> {| Brand = brand; Count = count |})
+JsonSerializer.Serialize payload
+```
+Source: FIA ch.5, ch.10
 
 ---
 
